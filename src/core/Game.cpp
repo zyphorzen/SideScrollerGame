@@ -10,13 +10,17 @@
 Game::Game(const std::filesystem::path &baseDirectory)
     : m_window(sf::VideoMode({WINDOW_WIDTH, WINDOW_HEIGHT}),
                "Side Scroller Game"),
-      m_assets(baseDirectory) {
+      m_assets(baseDirectory), m_audio(baseDirectory) {
   m_window.setFramerateLimit(FRAME_LIMIT);
   loadAssets();
-  m_camera->snapTo(m_player->center());
 }
 
 void Game::loadAssets() {
+
+  if (!m_font.openFromFile(m_assets.resolvePath("assets/fonts/font.ttf"))) {
+    throw std::runtime_error("Font tidak bisa dimuat: assets/fonts/font.ttf");
+  }
+
   const bool backgroundLoaded =
       m_assets.loadTexture("background", "assets/backgrounds/background.png");
   const sf::Texture *backgroundTexture =
@@ -36,22 +40,53 @@ void Game::loadAssets() {
   auto playerAnimations = AnimationLoader::load(
       m_assets.resolvePath("assets/sprites/player/animations.cfg"), m_assets);
 
+  m_player = std::make_unique<Player>(playerStartPosition(),
+                                      std::move(playerAnimations));
+
+  const sf::Vector2f screenSize{static_cast<float>(WINDOW_WIDTH),
+                                static_cast<float>(WINDOW_HEIGHT)};
+  m_camera = std::make_unique<Camera>(screenSize, m_level->worldWidth());
+  m_menu = std::make_unique<Menu>(m_font, screenSize);
+  m_hud = std::make_unique<Hud>(m_font, screenSize);
+
+  m_audio.loadSound("jump", "assets/audio/jump.wav");
+  m_audio.loadSound("collect", "assets/audio/collect.wav");
+  m_audio.loadSound("hurt", "assets/audio/hurt.wav");
+  m_audio.loadMusic("assets/audio/bgm.wav");
+
+  resetLevelObjects();
+}
+
+sf::Vector2f Game::playerStartPosition() const {
   const sf::Vector2f spawn = m_level->spawnPosition();
-  const sf::Vector2f start{spawn.x,
-                           spawn.y + Level::TILE_SIZE - Player::HEIGHT};
-  m_player = std::make_unique<Player>(start, std::move(playerAnimations));
+  return sf::Vector2f{spawn.x, spawn.y + Level::TILE_SIZE - Player::HEIGHT};
+}
 
-  m_camera =
-      std::make_unique<Camera>(sf::Vector2f{static_cast<float>(WINDOW_WIDTH),
-                                            static_cast<float>(WINDOW_HEIGHT)},
-                               m_level->worldWidth());
-
+void Game::resetLevelObjects() {
+  m_collectibles.clear();
   for (const sf::Vector2f &position : m_level->collectiblePositions()) {
     m_collectibles.emplace_back(position);
   }
+
+  m_enemies.clear();
   for (const sf::Vector2f &position : m_level->enemyPositions()) {
     m_enemies.emplace_back(position);
   }
+}
+
+void Game::startNewGame() {
+  m_score = 0;
+  resetLevelObjects();
+  m_player->respawn(playerStartPosition());
+  m_camera->snapTo(m_player->center());
+
+  m_state = GameState::Playing;
+  m_audio.playMusic();
+}
+
+void Game::returnToMenu() {
+  m_state = GameState::MainMenu;
+  m_audio.stopMusic();
 }
 
 void Game::run() {
@@ -71,16 +106,65 @@ void Game::processEvents() {
   while (const std::optional<sf::Event> event = m_window.pollEvent()) {
     if (event->is<sf::Event::Closed>()) {
       m_window.close();
+    } else if (const auto *keyEvent = event->getIf<sf::Event::KeyPressed>()) {
+      handleKey(keyEvent->code);
     }
   }
 }
 
+void Game::handleKey(sf::Keyboard::Key key) {
+  switch (m_state) {
+  case GameState::MainMenu:
+    switch (m_menu->handleKey(key)) {
+    case Menu::Action::Start:
+      startNewGame();
+      break;
+    case Menu::Action::Quit:
+      m_window.close();
+      break;
+    case Menu::Action::None:
+      break;
+    }
+    break;
+
+  case GameState::Playing:
+    if (key == sf::Keyboard::Key::Escape) {
+      returnToMenu();
+    }
+    break;
+
+  case GameState::GameOver:
+    if (key == sf::Keyboard::Key::Enter) {
+      returnToMenu();
+    }
+    break;
+  }
+}
+
 void Game::update(sf::Time deltaTime) {
+  if (m_state != GameState::Playing) {
+    return;
+  }
+
+  const sf::Vector2f centerBefore = m_player->center();
+  const bool wasOnGround = m_player->isOnGround();
+
   m_player->update(deltaTime, *m_level);
+
+  if (wasOnGround && !m_player->isOnGround() &&
+      m_player->center().y < centerBefore.y) {
+    m_audio.playSound("jump");
+  }
+
   updateCollectibles(deltaTime);
   updateEnemies(deltaTime);
   checkPlayerCollisions();
-  handlePlayerDeath();
+
+  if (m_player->isDead()) {
+    m_state = GameState::GameOver;
+    m_audio.stopMusic();
+    return;
+  }
 
   m_camera->follow(m_player->center(), deltaTime);
 }
@@ -105,17 +189,17 @@ void Game::checkPlayerCollisions() {
         Collision::overlaps(playerBounds, collectible.bounds())) {
       collectible.collect();
       m_score += Collectible::POINTS;
+      m_audio.playSound("collect");
     }
   }
 
   for (const Enemy &enemy : m_enemies) {
     if (Collision::overlaps(playerBounds, enemy.bounds())) {
-
-      const float direction =
-          m_player->center().x < enemy.bounds().position.x + Enemy::WIDTH / 2.f
-              ? -1.f
-              : 1.f;
-      m_player->takeDamage(Enemy::DAMAGE, direction);
+      const float enemyCenterX = enemy.bounds().position.x + Enemy::WIDTH / 2.f;
+      const float direction = m_player->center().x < enemyCenterX ? -1.f : 1.f;
+      if (m_player->takeDamage(Enemy::DAMAGE, direction)) {
+        m_audio.playSound("hurt");
+      }
     }
   }
 
@@ -136,37 +220,28 @@ void Game::checkPlayerCollisions() {
         const float direction =
             m_player->center().x < (column + 0.5f) * Level::TILE_SIZE ? -1.f
                                                                       : 1.f;
-        m_player->takeDamage(1, direction);
+        if (m_player->takeDamage(1, direction)) {
+          m_audio.playSound("hurt");
+        }
         return;
       }
     }
   }
 }
 
-void Game::handlePlayerDeath() {
-  if (!m_player->isDead()) {
+void Game::render() {
+  m_window.clear(sf::Color(30, 30, 40));
+  m_window.setView(m_window.getDefaultView());
+
+  if (m_state == GameState::MainMenu) {
+    if (m_background) {
+      m_background->draw(m_window, 0.f);
+    }
+    m_menu->draw(m_window);
+    m_window.display();
     return;
   }
 
-  const sf::Vector2f spawn = m_level->spawnPosition();
-  m_player->respawn(
-      sf::Vector2f{spawn.x, spawn.y + Level::TILE_SIZE - Player::HEIGHT});
-  m_score = 0;
-
-  m_collectibles.clear();
-  for (const sf::Vector2f &position : m_level->collectiblePositions()) {
-    m_collectibles.emplace_back(position);
-  }
-  m_enemies.clear();
-  for (const sf::Vector2f &position : m_level->enemyPositions()) {
-    m_enemies.emplace_back(position);
-  }
-}
-
-void Game::render() {
-  m_window.clear(sf::Color(30, 30, 40));
-
-  m_window.setView(m_window.getDefaultView());
   if (m_background) {
     m_background->draw(m_window, m_camera->leftEdge());
   }
@@ -183,5 +258,11 @@ void Game::render() {
   m_player->draw(m_window);
 
   m_window.setView(m_window.getDefaultView());
+  m_hud->drawHud(m_window, m_score, m_player->health(), Player::MAX_HEALTH);
+
+  if (m_state == GameState::GameOver) {
+    m_hud->drawGameOver(m_window, m_score);
+  }
+
   m_window.display();
 }

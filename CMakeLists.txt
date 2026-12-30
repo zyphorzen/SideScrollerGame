@@ -8,12 +8,15 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 
-find_package(SFML 3 COMPONENTS Graphics Window System REQUIRED)
+find_package(SFML 3 COMPONENTS Graphics Window System Audio REQUIRED)
 
 add_executable(${PROJECT_NAME}
     src/main.cpp
     src/core/Game.cpp
     src/core/AssetManager.cpp
+    src/audio/AudioManager.cpp
+    src/ui/Hud.cpp
+    src/ui/Menu.cpp
     src/graphics/Background.cpp
     src/graphics/Animation.cpp
     src/graphics/AnimationLoader.cpp
@@ -31,6 +34,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
     SFML::Graphics
     SFML::Window
     SFML::System
+    SFML::Audio
 )
 
 add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
