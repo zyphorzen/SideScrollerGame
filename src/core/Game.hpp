@@ -12,6 +12,7 @@
 class Game {
 public:
   explicit Game(const std::filesystem::path &baseDirectory);
+
   void run();
 
 private:
@@ -31,5 +32,6 @@ private:
   AssetManager m_assets;
   std::unique_ptr<Background> m_background;
   sf::RectangleShape m_ground;
-  Player m_player;
+
+  std::unique_ptr<Player> m_player;
 };

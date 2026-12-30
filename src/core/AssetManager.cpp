@@ -8,7 +8,7 @@ AssetManager::AssetManager(std::filesystem::path baseDirectory)
 
 bool AssetManager::loadTexture(const std::string &id,
                                const std::filesystem::path &relativePath) {
-  const std::filesystem::path fullPath = m_baseDirectory / relativePath;
+  const std::filesystem::path fullPath = resolvePath(relativePath);
 
   sf::Texture texture;
   if (!texture.loadFromFile(fullPath)) {
@@ -27,4 +27,9 @@ const sf::Texture *AssetManager::getTexture(const std::string &id) const {
     return nullptr;
   }
   return &it->second;
+}
+
+std::filesystem::path
+AssetManager::resolvePath(const std::filesystem::path &relativePath) const {
+  return m_baseDirectory / relativePath;
 }

@@ -1,10 +1,18 @@
 #pragma once
 
+#include "graphics/Animation.hpp"
+
 #include <SFML/Graphics.hpp>
+
+#include <string>
+#include <unordered_map>
 
 class Player {
 public:
-  explicit Player(sf::Vector2f startPosition);
+  using AnimationMap = std::unordered_map<std::string, Animation>;
+
+  Player(sf::Vector2f startPosition, AnimationMap animations);
+
   void update(sf::Time deltaTime, float groundY, float worldWidth);
 
   void draw(sf::RenderTarget &target) const;
@@ -12,10 +20,18 @@ public:
   [[nodiscard]] bool isOnGround() const;
 
 private:
+  enum class State { Idle, Walk, Jump };
+
   void readInput();
   void applyGravity(float deltaSeconds);
   void resolveGroundCollision(float groundY);
   void clampHorizontal(float worldWidth);
+  void updateAnimation(sf::Time deltaTime);
+
+  [[nodiscard]] State determineState() const;
+  [[nodiscard]] static const char *animationKey(State state);
+  Animation *findAnimation(State state);
+  [[nodiscard]] const Animation *findAnimation(State state) const;
 
   static constexpr float WIDTH = 48.f;
   static constexpr float HEIGHT = 64.f;
@@ -28,6 +44,10 @@ private:
   sf::Vector2f m_velocity;
   bool m_onGround = false;
   bool m_jumpWasHeld = false;
+  bool m_facingRight = true;
 
-  sf::RectangleShape m_shape;
+  State m_state = State::Idle;
+  AnimationMap m_animations;
+
+  sf::RectangleShape m_fallbackShape;
 };

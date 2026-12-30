@@ -15,6 +15,9 @@ public:
 
   const sf::Texture *getTexture(const std::string &id) const;
 
+  [[nodiscard]] std::filesystem::path
+  resolvePath(const std::filesystem::path &relativePath) const;
+
 private:
   std::filesystem::path m_baseDirectory;
   std::unordered_map<std::string, sf::Texture> m_textures;

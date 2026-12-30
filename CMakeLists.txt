@@ -14,6 +14,8 @@ add_executable(${PROJECT_NAME}
     src/core/Game.cpp
     src/core/AssetManager.cpp
     src/graphics/Background.cpp
+    src/graphics/Animation.cpp
+    src/graphics/AnimationLoader.cpp
     src/entities/Player.cpp
 )
 
