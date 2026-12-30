@@ -19,7 +19,10 @@ add_executable(${PROJECT_NAME}
     src/graphics/AnimationLoader.cpp
     src/graphics/Camera.cpp
     src/world/Level.cpp
+    src/world/Collectible.cpp
     src/entities/Player.cpp
+    src/entities/Enemy.cpp
+    src/utils/Collision.cpp
 )
 
 target_include_directories(${PROJECT_NAME} PRIVATE src)

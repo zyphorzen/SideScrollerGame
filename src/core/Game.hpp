@@ -1,15 +1,18 @@
 #pragma once
 
 #include "core/AssetManager.hpp"
+#include "entities/Enemy.hpp"
 #include "entities/Player.hpp"
 #include "graphics/Background.hpp"
 #include "graphics/Camera.hpp"
+#include "world/Collectible.hpp"
 #include "world/Level.hpp"
 
 #include <SFML/Graphics.hpp>
 
 #include <filesystem>
 #include <memory>
+#include <vector>
 
 class Game {
 public:
@@ -21,6 +24,10 @@ private:
   void loadAssets();
   void processEvents();
   void update(sf::Time deltaTime);
+  void updateCollectibles(sf::Time deltaTime);
+  void updateEnemies(sf::Time deltaTime);
+  void checkPlayerCollisions();
+  void handlePlayerDeath();
   void render();
 
   static constexpr unsigned int WINDOW_WIDTH = 1280;
@@ -36,4 +43,9 @@ private:
   std::unique_ptr<Level> m_level;
   std::unique_ptr<Camera> m_camera;
   std::unique_ptr<Player> m_player;
+
+  std::vector<Collectible> m_collectibles;
+  std::vector<Enemy> m_enemies;
+
+  int m_score = 0;
 };

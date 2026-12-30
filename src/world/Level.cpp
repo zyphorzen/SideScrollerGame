@@ -6,9 +6,11 @@
 #include <utility>
 
 Level::Level(int columns, int rows, std::vector<TileType> tiles,
-             sf::Vector2f spawn)
+             sf::Vector2f spawn, std::vector<sf::Vector2f> collectibles,
+             std::vector<sf::Vector2f> enemies)
     : m_columns(columns), m_rows(rows), m_tiles(std::move(tiles)),
-      m_spawn(spawn) {}
+      m_spawn(spawn), m_collectibles(std::move(collectibles)),
+      m_enemies(std::move(enemies)) {}
 
 Level Level::loadFromFile(const std::filesystem::path &file) {
   std::ifstream input(file);
@@ -43,6 +45,8 @@ Level Level::loadFromFile(const std::filesystem::path &file) {
 
   sf::Vector2f spawn{0.f, 0.f};
   bool hasSpawn = false;
+  std::vector<sf::Vector2f> collectibles;
+  std::vector<sf::Vector2f> enemies;
 
   for (int row = 0; row < rows; ++row) {
     const std::string &text = lines[static_cast<std::size_t>(row)];
@@ -53,7 +57,10 @@ Level Level::loadFromFile(const std::filesystem::path &file) {
     }
 
     for (int column = 0; column < columns; ++column) {
+      const sf::Vector2f position{static_cast<float>(column) * TILE_SIZE,
+                                  static_cast<float>(row) * TILE_SIZE};
       const char symbol = text[static_cast<std::size_t>(column)];
+
       switch (symbol) {
       case '#':
         tiles.push_back(TileType::Solid);
@@ -64,6 +71,14 @@ Level Level::loadFromFile(const std::filesystem::path &file) {
       case '^':
         tiles.push_back(TileType::Hazard);
         break;
+      case '*':
+        collectibles.push_back(position);
+        tiles.push_back(TileType::Empty);
+        break;
+      case 'E':
+        enemies.push_back(position);
+        tiles.push_back(TileType::Empty);
+        break;
       case '.':
         tiles.push_back(TileType::Empty);
         break;
@@ -73,8 +88,7 @@ Level Level::loadFromFile(const std::filesystem::path &file) {
                                    ": simbol 'P' hanya boleh muncul sekali");
         }
         hasSpawn = true;
-        spawn = sf::Vector2f{static_cast<float>(column) * TILE_SIZE,
-                             static_cast<float>(row) * TILE_SIZE};
+        spawn = position;
         tiles.push_back(TileType::Empty);
         break;
       default:
@@ -90,7 +104,9 @@ Level Level::loadFromFile(const std::filesystem::path &file) {
                              ": tidak ada simbol 'P' untuk spawn player");
   }
 
-  return Level{columns, rows, std::move(tiles), spawn};
+  return Level{
+      columns,           rows, std::move(tiles), spawn, std::move(collectibles),
+      std::move(enemies)};
 }
 
 float Level::worldWidth() const {
@@ -102,6 +118,14 @@ float Level::worldHeight() const {
 }
 
 sf::Vector2f Level::spawnPosition() const { return m_spawn; }
+
+const std::vector<sf::Vector2f> &Level::collectiblePositions() const {
+  return m_collectibles;
+}
+
+const std::vector<sf::Vector2f> &Level::enemyPositions() const {
+  return m_enemies;
+}
 
 TileType Level::tileAt(int column, int row) const {
   if (column < 0 || row < 0 || column >= m_columns || row >= m_rows) {
@@ -119,6 +143,10 @@ bool Level::isSolid(int column, int row) const {
 bool Level::isStandable(int column, int row) const {
   const TileType type = tileAt(column, row);
   return type == TileType::Solid || type == TileType::OneWay;
+}
+
+bool Level::isHazard(int column, int row) const {
+  return tileAt(column, row) == TileType::Hazard;
 }
 
 void Level::draw(sf::RenderTarget &target) const {
