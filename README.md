@@ -2,7 +2,31 @@
 
 Game 2D side-scrolling sederhana menggunakan C++20 dan SFML 3.
 
+## Fitur
+
+- Gerak kiri-kanan, lompat, dan gravitasi.
+- Animasi idle, walk, dan jump dari spritesheet.
+- Level dari file teks dengan platform satu arah, tembok, dan spike.
+- Kamera yang mengikuti karakter, dengan background parallax.
+- Collectible yang menambah skor.
+- Enemy yang berjalan bolak-balik dan berbalik di tembok, spike, dan ujung platform.
+- HP, invulnerability sesaat setelah terkena damage, dan knockback.
+- Menu utama, HUD, layar Game Over, dan audio.
+
+## Kontrol
+
+| Aksi                         | Tombol                    |
+| ---------------------------- | ------------------------- |
+| Jalan kiri                   | A / Panah kiri            |
+| Jalan kanan                  | D / Panah kanan           |
+| Lompat                       | Space / W / Panah atas    |
+| Pilih menu                   | W/S atau Panah atas/bawah |
+| Konfirmasi                   | Enter                     |
+| Kembali ke menu saat bermain | Esc                       |
+
 ## Build (Linux)
+
+Membutuhkan GCC atau Clang, CMake 3.16+, dan SFML 3.
 
 ```bash
 mkdir -p build && cd build
@@ -11,10 +35,54 @@ cmake --build . -j
 ./bin/SideScrollerGame
 ```
 
-## Struktur
+Build default adalah Release. Untuk Debug:
 
-- `src/core` — Game loop dan manajer utama
-- `src/entities` — Player, Enemy
-- `src/graphics` — Animation, Camera
-- `src/world` — Level
-- `assets/` — Sprite, background, audio, font (dapat diganti tanpa mengubah kode)
+```bash
+cmake .. -DCMAKE_BUILD_TYPE=Debug
+```
+
+## Struktur Project
+
+```
+SideScrollerGame/
+├── CMakeLists.txt
+├── README.md
+├── tools/
+│   └── gen_audio.py         Membuat file WAV placeholder
+├── assets/
+│   ├── audio/               jump.wav, collect.wav, hurt.wav, bgm.wav
+│   ├── backgrounds/         background.png
+│   ├── fonts/               font.ttf
+│   ├── levels/              level1.txt
+│   └── sprites/
+│       └── player/          player_sheet.png, animations.cfg
+└── src/
+    ├── main.cpp
+    ├── audio/               AudioManager
+    ├── core/                Game, AssetManager
+    ├── entities/            Player, Enemy
+    ├── graphics/            Animation, AnimationLoader, Camera, Background
+    ├── ui/                  Menu, Hud
+    ├── utils/               Collision
+    └── world/               Level, Collectible
+```
+
+## Mengganti Asset
+
+Semua asset dipanggil lewat path di `Game::loadAssets()`. Ganti file dengan nama yang sama untuk mengganti asset tanpa mengubah kode.
+
+- **Level:** edit `assets/levels/level1.txt`. Semua baris harus sama panjang. Simbol yang dikenal: `#`, `=`, `^`, `*`, `E`, `P`, `.`.
+- **Animasi player:** edit `assets/sprites/player/animations.cfg`. Setiap section berisi `texture`, `frame_width`, `frame_height`, `row`, `frame_count`, `frame_duration`, dan `loop`.
+- **Audio:** ganti file WAV di `assets/audio/`. Format yang didukung SFML: WAV, OGG, FLAC.
+- **Font:** ganti `assets/fonts/font.ttf` dengan font TrueType atau OpenType lain.
+
+Konstanta gameplay ada di header masing-masing:
+
+- `Player::MAX_HEALTH`, `Player::MOVE_SPEED`, `Player::JUMP_SPEED`, `Player::GRAVITY`.
+- `Enemy::SPEED`, `Enemy::DAMAGE`.
+- `Collectible::POINTS`.
+- `Level::TILE_SIZE`.
+
+## Lisensi
+
+Kode dan asset placeholder dibuat untuk pembelajaran. Ganti asset dengan milik Anda sebelum digunakan secara publik.

@@ -5,12 +5,47 @@
 #include <string>
 #include <utility>
 
+namespace {
+void addVertex(sf::VertexArray &vertices, sf::Vector2f position,
+               sf::Color color) {
+  sf::Vertex vertex;
+  vertex.position = position;
+  vertex.color = color;
+  vertices.append(vertex);
+}
+
+void appendQuad(sf::VertexArray &vertices, float x, float y, float width,
+                float height, sf::Color color) {
+  const sf::Vector2f topLeft{x, y};
+  const sf::Vector2f topRight{x + width, y};
+  const sf::Vector2f bottomRight{x + width, y + height};
+  const sf::Vector2f bottomLeft{x, y + height};
+
+  addVertex(vertices, topLeft, color);
+  addVertex(vertices, topRight, color);
+  addVertex(vertices, bottomRight, color);
+
+  addVertex(vertices, topLeft, color);
+  addVertex(vertices, bottomRight, color);
+  addVertex(vertices, bottomLeft, color);
+}
+
+void appendSpike(sf::VertexArray &vertices, float x, float y, float size,
+                 sf::Color color) {
+  addVertex(vertices, sf::Vector2f{x, y + size}, color);
+  addVertex(vertices, sf::Vector2f{x + size / 2.f, y}, color);
+  addVertex(vertices, sf::Vector2f{x + size, y + size}, color);
+}
+} // namespace
+
 Level::Level(int columns, int rows, std::vector<TileType> tiles,
              sf::Vector2f spawn, std::vector<sf::Vector2f> collectibles,
              std::vector<sf::Vector2f> enemies)
     : m_columns(columns), m_rows(rows), m_tiles(std::move(tiles)),
       m_spawn(spawn), m_collectibles(std::move(collectibles)),
-      m_enemies(std::move(enemies)) {}
+      m_enemies(std::move(enemies)) {
+  buildVertices();
+}
 
 Level Level::loadFromFile(const std::filesystem::path &file) {
   std::ifstream input(file);
@@ -149,36 +184,27 @@ bool Level::isHazard(int column, int row) const {
   return tileAt(column, row) == TileType::Hazard;
 }
 
-void Level::draw(sf::RenderTarget &target) const {
-  sf::RectangleShape ground{sf::Vector2f{TILE_SIZE, TILE_SIZE}};
-  ground.setFillColor(sf::Color(60, 120, 60));
+void Level::buildVertices() {
+  m_vertices.clear();
 
-  sf::RectangleShape platform{sf::Vector2f{TILE_SIZE, TILE_SIZE / 4.f}};
-  platform.setFillColor(sf::Color(140, 100, 60));
-
-  sf::ConvexShape spike{3};
-  spike.setPoint(0, sf::Vector2f{0.f, TILE_SIZE});
-  spike.setPoint(1, sf::Vector2f{TILE_SIZE / 2.f, 0.f});
-  spike.setPoint(2, sf::Vector2f{TILE_SIZE, TILE_SIZE});
-  spike.setFillColor(sf::Color(200, 200, 210));
+  const sf::Color groundColor(60, 120, 60);
+  const sf::Color platformColor(140, 100, 60);
+  const sf::Color spikeColor(200, 200, 210);
 
   for (int row = 0; row < m_rows; ++row) {
     for (int column = 0; column < m_columns; ++column) {
-      const sf::Vector2f position{static_cast<float>(column) * TILE_SIZE,
-                                  static_cast<float>(row) * TILE_SIZE};
+      const float x = static_cast<float>(column) * TILE_SIZE;
+      const float y = static_cast<float>(row) * TILE_SIZE;
 
       switch (tileAt(column, row)) {
       case TileType::Solid:
-        ground.setPosition(position);
-        target.draw(ground);
+        appendQuad(m_vertices, x, y, TILE_SIZE, TILE_SIZE, groundColor);
         break;
       case TileType::OneWay:
-        platform.setPosition(position);
-        target.draw(platform);
+        appendQuad(m_vertices, x, y, TILE_SIZE, TILE_SIZE / 4.f, platformColor);
         break;
       case TileType::Hazard:
-        spike.setPosition(position);
-        target.draw(spike);
+        appendSpike(m_vertices, x, y, TILE_SIZE, spikeColor);
         break;
       case TileType::Empty:
         break;
@@ -186,3 +212,5 @@ void Level::draw(sf::RenderTarget &target) const {
     }
   }
 }
+
+void Level::draw(sf::RenderTarget &target) const { target.draw(m_vertices); }

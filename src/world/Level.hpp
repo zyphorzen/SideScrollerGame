@@ -7,10 +7,6 @@
 
 enum class TileType { Empty, Solid, OneWay, Hazard };
 
-struct SpawnPoint {
-  sf::Vector2f position;
-};
-
 class Level {
 public:
   static constexpr float TILE_SIZE = 48.f;
@@ -40,10 +36,13 @@ private:
         std::vector<sf::Vector2f> collectibles,
         std::vector<sf::Vector2f> enemies);
 
+  void buildVertices();
+
   int m_columns;
   int m_rows;
   std::vector<TileType> m_tiles;
   sf::Vector2f m_spawn;
   std::vector<sf::Vector2f> m_collectibles;
   std::vector<sf::Vector2f> m_enemies;
+  sf::VertexArray m_vertices{sf::PrimitiveType::Triangles};
 };
