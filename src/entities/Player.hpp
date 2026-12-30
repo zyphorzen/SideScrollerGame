@@ -19,6 +19,11 @@ public:
 
   [[nodiscard]] bool isOnGround() const;
 
+  [[nodiscard]] sf::Vector2f center() const {
+    return sf::Vector2f{m_position.x + WIDTH / 2.f,
+                        m_position.y + HEIGHT / 2.f};
+  }
+
 private:
   enum class State { Idle, Walk, Jump };
 

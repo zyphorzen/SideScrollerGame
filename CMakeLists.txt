@@ -16,6 +16,7 @@ add_executable(${PROJECT_NAME}
     src/graphics/Background.cpp
     src/graphics/Animation.cpp
     src/graphics/AnimationLoader.cpp
+    src/graphics/Camera.cpp
     src/entities/Player.cpp
 )
 
