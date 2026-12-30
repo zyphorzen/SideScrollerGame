@@ -1,6 +1,31 @@
 #include "entities/Player.hpp"
 
 #include <algorithm>
+#include <cmath>
+#include <utility>
+
+namespace {
+
+constexpr float EPSILON = 0.01f;
+
+int tileIndex(float value) {
+  return static_cast<int>(std::floor(value / Level::TILE_SIZE));
+}
+
+float tileEdge(int index) {
+  return static_cast<float>(index) * Level::TILE_SIZE;
+}
+
+bool hasStandableTile(const Level &level, int row, int firstColumn,
+                      int lastColumn) {
+  for (int column = firstColumn; column <= lastColumn; ++column) {
+    if (level.isStandable(column, row)) {
+      return true;
+    }
+  }
+  return false;
+}
+} // namespace
 
 Player::Player(sf::Vector2f startPosition, AnimationMap animations)
     : m_position(startPosition), m_velocity(0.f, 0.f),
@@ -10,19 +35,15 @@ Player::Player(sf::Vector2f startPosition, AnimationMap animations)
   m_fallbackShape.setPosition(m_position);
 }
 
-void Player::update(sf::Time deltaTime, float groundY, float worldWidth) {
+void Player::update(sf::Time deltaTime, const Level &level) {
   const float deltaSeconds = deltaTime.asSeconds();
 
   readInput();
   applyGravity(deltaSeconds);
-
-  m_position += m_velocity * deltaSeconds;
-
-  resolveGroundCollision(groundY);
-  clampHorizontal(worldWidth);
+  moveHorizontal(deltaSeconds, level);
+  moveVertical(deltaSeconds, level);
 
   m_fallbackShape.setPosition(m_position);
-
   updateAnimation(deltaTime);
 }
 
@@ -80,20 +101,85 @@ void Player::applyGravity(float deltaSeconds) {
       std::min(m_velocity.y + GRAVITY * deltaSeconds, MAX_FALL_SPEED);
 }
 
-void Player::resolveGroundCollision(float groundY) {
-  const float feetY = m_position.y + HEIGHT;
+void Player::moveHorizontal(float deltaSeconds, const Level &level) {
+  m_position.x += m_velocity.x * deltaSeconds;
 
-  if (feetY >= groundY && m_velocity.y >= 0.f) {
-    m_position.y = groundY - HEIGHT;
-    m_velocity.y = 0.f;
-    m_onGround = true;
-  } else {
-    m_onGround = false;
+  m_position.x = std::clamp(m_position.x, 0.f, level.worldWidth() - WIDTH);
+
+  const int firstRow = tileIndex(m_position.y);
+  const int lastRow = tileIndex(m_position.y + HEIGHT - EPSILON);
+  const int firstColumn = tileIndex(m_position.x);
+  const int lastColumn = tileIndex(m_position.x + WIDTH - EPSILON);
+
+  if (m_velocity.x > 0.f) {
+
+    for (int column = firstColumn; column <= lastColumn; ++column) {
+      for (int row = firstRow; row <= lastRow; ++row) {
+        if (level.isSolid(column, row)) {
+          m_position.x = tileEdge(column) - WIDTH;
+          m_velocity.x = 0.f;
+          return;
+        }
+      }
+    }
+  } else if (m_velocity.x < 0.f) {
+
+    for (int column = lastColumn; column >= firstColumn; --column) {
+      for (int row = firstRow; row <= lastRow; ++row) {
+        if (level.isSolid(column, row)) {
+          m_position.x = tileEdge(column + 1);
+          m_velocity.x = 0.f;
+          return;
+        }
+      }
+    }
   }
 }
 
-void Player::clampHorizontal(float worldWidth) {
-  m_position.x = std::clamp(m_position.x, 0.f, worldWidth - WIDTH);
+void Player::moveVertical(float deltaSeconds, const Level &level) {
+  const float previousBottom = m_position.y + HEIGHT;
+  m_position.y += m_velocity.y * deltaSeconds;
+
+  const float currentTop = m_position.y;
+  const float currentBottom = m_position.y + HEIGHT;
+  const int firstColumn = tileIndex(m_position.x);
+  const int lastColumn = tileIndex(m_position.x + WIDTH - EPSILON);
+
+  m_onGround = false;
+
+  if (m_velocity.y >= 0.f) {
+
+    const int firstRow = tileIndex(previousBottom);
+    const int lastRow = tileIndex(currentBottom - EPSILON);
+
+    for (int row = firstRow; row <= lastRow; ++row) {
+      const float rowTop = tileEdge(row);
+      if (rowTop + EPSILON < previousBottom) {
+        continue;
+      }
+
+      if (hasStandableTile(level, row, firstColumn, lastColumn)) {
+        m_position.y = rowTop - HEIGHT;
+        m_velocity.y = 0.f;
+        m_onGround = true;
+        return;
+      }
+    }
+  } else {
+
+    const int firstRow = tileIndex(currentTop);
+    const int lastRow = tileIndex(currentBottom - EPSILON);
+
+    for (int row = firstRow; row <= lastRow; ++row) {
+      for (int column = firstColumn; column <= lastColumn; ++column) {
+        if (level.isSolid(column, row)) {
+          m_position.y = tileEdge(row + 1);
+          m_velocity.y = 0.f;
+          return;
+        }
+      }
+    }
+  }
 }
 
 void Player::updateAnimation(sf::Time deltaTime) {

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "graphics/Animation.hpp"
+#include "world/Level.hpp"
 
 #include <SFML/Graphics.hpp>
 
@@ -11,9 +12,12 @@ class Player {
 public:
   using AnimationMap = std::unordered_map<std::string, Animation>;
 
+  static constexpr float WIDTH = 48.f;
+  static constexpr float HEIGHT = 64.f;
+
   Player(sf::Vector2f startPosition, AnimationMap animations);
 
-  void update(sf::Time deltaTime, float groundY, float worldWidth);
+  void update(sf::Time deltaTime, const Level &level);
 
   void draw(sf::RenderTarget &target) const;
 
@@ -29,8 +33,8 @@ private:
 
   void readInput();
   void applyGravity(float deltaSeconds);
-  void resolveGroundCollision(float groundY);
-  void clampHorizontal(float worldWidth);
+  void moveHorizontal(float deltaSeconds, const Level &level);
+  void moveVertical(float deltaSeconds, const Level &level);
   void updateAnimation(sf::Time deltaTime);
 
   [[nodiscard]] State determineState() const;
@@ -38,8 +42,6 @@ private:
   Animation *findAnimation(State state);
   [[nodiscard]] const Animation *findAnimation(State state) const;
 
-  static constexpr float WIDTH = 48.f;
-  static constexpr float HEIGHT = 64.f;
   static constexpr float MOVE_SPEED = 300.f;
   static constexpr float GRAVITY = 1800.f;
   static constexpr float MAX_FALL_SPEED = 900.f;
