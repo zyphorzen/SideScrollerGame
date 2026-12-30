@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace {
 int tileIndex(float value) {
@@ -9,7 +10,8 @@ int tileIndex(float value) {
 }
 } // namespace
 
-Enemy::Enemy(sf::Vector2f position) : m_position(position) {
+Enemy::Enemy(sf::Vector2f position, AnimationMap animations)
+    : m_position(position), m_animations(std::move(animations)) {
   m_shape.setSize(sf::Vector2f{WIDTH, HEIGHT});
   m_shape.setFillColor(sf::Color(90, 60, 160));
   m_shape.setOutlineColor(sf::Color(40, 20, 80));
@@ -34,9 +36,38 @@ void Enemy::update(sf::Time deltaTime, const Level &level) {
 
   applyGravity(deltaSeconds, level);
   m_shape.setPosition(m_position);
+
+  if (Animation *animation = findAnimation()) {
+    animation->update(deltaTime);
+  }
 }
 
-void Enemy::draw(sf::RenderTarget &target) const { target.draw(m_shape); }
+void Enemy::draw(sf::RenderTarget &target) const {
+  const Animation *animation = findAnimation();
+  if (animation == nullptr || !animation->isValid()) {
+    target.draw(m_shape);
+    return;
+  }
+
+  sf::Sprite sprite{*animation->texture(), animation->currentFrameRect()};
+  sprite.setOrigin(
+      sf::Vector2f{static_cast<float>(animation->frameSize().x) / 2.f,
+                   static_cast<float>(animation->frameSize().y)});
+  sprite.setPosition(
+      sf::Vector2f{m_position.x + WIDTH / 2.f, m_position.y + HEIGHT});
+  sprite.setScale(sf::Vector2f{m_direction >= 0.f ? 1.f : -1.f, 1.f});
+  target.draw(sprite);
+}
+
+Animation *Enemy::findAnimation() {
+  const auto it = m_animations.find("walk");
+  return it == m_animations.end() ? nullptr : &it->second;
+}
+
+const Animation *Enemy::findAnimation() const {
+  const auto it = m_animations.find("walk");
+  return it == m_animations.end() ? nullptr : &it->second;
+}
 
 sf::FloatRect Enemy::bounds() const {
   return sf::FloatRect{m_position, sf::Vector2f{WIDTH, HEIGHT}};

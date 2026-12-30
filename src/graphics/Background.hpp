@@ -2,17 +2,22 @@
 
 #include <SFML/Graphics.hpp>
 
+#include <vector>
+
 class Background {
 public:
-  Background(const sf::Texture *texture, sf::Vector2u viewSize,
+  struct Layer {
+    const sf::Texture *texture;
+    float parallax;
+  };
+
+  Background(std::vector<Layer> layers, sf::Vector2u viewSize,
              sf::Color fallbackColor);
 
   void draw(sf::RenderTarget &target, float cameraX) const;
 
 private:
-  static constexpr float PARALLAX_FACTOR = 0.3f;
-
-  const sf::Texture *m_texture;
+  std::vector<Layer> m_layers;
   sf::Vector2f m_viewSize;
   sf::Color m_fallbackColor;
 };

@@ -3,9 +3,12 @@
 #include "graphics/AnimationLoader.hpp"
 #include "utils/Collision.hpp"
 
+#include <array>
 #include <cmath>
 #include <stdexcept>
+#include <string>
 #include <utility>
+#include <vector>
 
 Game::Game(const std::filesystem::path &baseDirectory)
     : m_window(sf::VideoMode({WINDOW_WIDTH, WINDOW_HEIGHT}),
@@ -21,16 +24,30 @@ void Game::loadAssets() {
     throw std::runtime_error("Font tidak bisa dimuat: assets/fonts/font.ttf");
   }
 
-  const bool backgroundLoaded =
-      m_assets.loadTexture("background", "assets/backgrounds/background.png");
-  const sf::Texture *backgroundTexture =
-      backgroundLoaded ? m_assets.getTexture("background") : nullptr;
+  const std::array<std::pair<const char *, float>, 3> backgroundLayers{{
+      {"background_0", 0.15f},
+      {"background_1", 0.35f},
+      {"background_2", 0.60f},
+  }};
+
+  std::vector<Background::Layer> layers;
+  layers.reserve(backgroundLayers.size());
+  for (const auto &[id, parallax] : backgroundLayers) {
+    m_assets.loadTexture(id, std::string("assets/backgrounds/") + id + ".png");
+    layers.push_back({m_assets.getTexture(id), parallax});
+  }
 
   m_background = std::make_unique<Background>(
-      backgroundTexture, m_window.getSize(), sf::Color(30, 30, 40));
+      std::move(layers), m_window.getSize(), sf::Color(30, 30, 40));
 
-  m_level = std::make_unique<Level>(
-      Level::loadFromFile(m_assets.resolvePath("assets/levels/level1.txt")));
+  const sf::Texture *tilesetTexture = nullptr;
+  if (m_assets.loadTexture("tileset",
+                           "assets/sprites/environment/tileset.png")) {
+    tilesetTexture = m_assets.getTexture("tileset");
+  }
+
+  m_level = std::make_unique<Level>(Level::loadFromFile(
+      m_assets.resolvePath("assets/levels/level1.txt"), tilesetTexture));
 
   if (!m_assets.loadTexture("player",
                             "assets/sprites/player/player_sheet.png")) {
@@ -42,6 +59,14 @@ void Game::loadAssets() {
 
   m_player = std::make_unique<Player>(playerStartPosition(),
                                       std::move(playerAnimations));
+
+  if (!m_assets.loadTexture("slime",
+                            "assets/sprites/enemies/slime_sheet.png")) {
+    throw std::runtime_error("Spritesheet enemy tidak bisa dimuat");
+  }
+
+  m_enemyAnimations = AnimationLoader::load(
+      m_assets.resolvePath("assets/sprites/enemies/animations.cfg"), m_assets);
 
   const sf::Vector2f screenSize{static_cast<float>(WINDOW_WIDTH),
                                 static_cast<float>(WINDOW_HEIGHT)};
@@ -70,7 +95,7 @@ void Game::resetLevelObjects() {
 
   m_enemies.clear();
   for (const sf::Vector2f &position : m_level->enemyPositions()) {
-    m_enemies.emplace_back(position);
+    m_enemies.emplace_back(position, m_enemyAnimations);
   }
 }
 

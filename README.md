@@ -7,7 +7,7 @@ Game 2D side-scrolling sederhana menggunakan C++20 dan SFML 3.
 - Gerak kiri-kanan, lompat, dan gravitasi.
 - Animasi idle, walk, dan jump dari spritesheet.
 - Level dari file teks dengan platform satu arah, tembok, dan spike.
-- Kamera yang mengikuti karakter, dengan background parallax.
+- Kamera yang mengikuti karakter, dengan background parallax 3 layer.
 - Collectible yang menambah skor.
 - Enemy yang berjalan bolak-balik dan berbalik di tembok, spike, dan ujung platform.
 - HP, invulnerability sesaat setelah terkena damage, dan knockback.
@@ -51,10 +51,12 @@ SideScrollerGame/
 │   └── gen_audio.py         Membuat file WAV placeholder
 ├── assets/
 │   ├── audio/               jump.wav, collect.wav, hurt.wav, bgm.wav
-│   ├── backgrounds/         background.png
+│   ├── backgrounds/         background_0.png, background_1.png, background_2.png
 │   ├── fonts/               font.ttf
 │   ├── levels/              level1.txt
 │   └── sprites/
+│       ├── enemies/         slime_sheet.png, animations.cfg
+│       ├── environment/     tileset.png, example.png
 │       └── player/          player_sheet.png, animations.cfg
 └── src/
     ├── main.cpp
@@ -72,7 +74,10 @@ SideScrollerGame/
 Semua asset dipanggil lewat path di `Game::loadAssets()`. Ganti file dengan nama yang sama untuk mengganti asset tanpa mengubah kode.
 
 - **Level:** edit `assets/levels/level1.txt`. Semua baris harus sama panjang. Simbol yang dikenal: `#`, `=`, `^`, `*`, `E`, `P`, `.`.
+- **Background:** `assets/backgrounds/background_0.png` (paling jauh), `background_1.png`, dan `background_2.png` (paling dekat) adalah 3 layer parallax yang di-tile horizontal.
+- **Tileset:** `assets/sprites/environment/tileset.png` dipakai untuk tanah, platform, dekorasi pohon/semak/batu, dan spike di `Level`. Skala piksel 3x (16 px tileset -> 48 px tile game); `example.png` adalah referensi komposisinya.
 - **Animasi player:** edit `assets/sprites/player/animations.cfg`. Setiap section berisi `texture`, `frame_width`, `frame_height`, `row`, `frame_count`, `frame_duration`, dan `loop`.
+- **Enemy:** `assets/sprites/enemies/slime_sheet.png` dengan konfigurasi animasi `assets/sprites/enemies/animations.cfg`.
 - **Audio:** ganti file WAV di `assets/audio/`. Format yang didukung SFML: WAV, OGG, FLAC.
 - **Font:** ganti `assets/fonts/font.ttf` dengan font TrueType atau OpenType lain.
 

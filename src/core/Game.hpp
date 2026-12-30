@@ -4,6 +4,7 @@
 #include "core/AssetManager.hpp"
 #include "entities/Enemy.hpp"
 #include "entities/Player.hpp"
+#include "graphics/AnimationLoader.hpp"
 #include "graphics/Background.hpp"
 #include "graphics/Camera.hpp"
 #include "ui/Hud.hpp"
@@ -62,4 +63,5 @@ private:
 
   std::vector<Collectible> m_collectibles;
   std::vector<Enemy> m_enemies;
+  AnimationLoader::AnimationMap m_enemyAnimations;
 };
