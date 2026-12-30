@@ -21,6 +21,7 @@ add_executable(${PROJECT_NAME}
     src/audio/AudioManager.cpp
     src/ui/Hud.cpp
     src/ui/Menu.cpp
+    src/ui/UiTheme.cpp
     src/graphics/Background.cpp
     src/graphics/Animation.cpp
     src/graphics/AnimationLoader.cpp
